@@ -1,0 +1,3 @@
+streamlit>=1.30.0
+pdfservices-sdk>=4.0.0
+reportlab>=4.0.0
