@@ -1,23 +1,8 @@
-"""
-checker.py - Core accessibility checking logic
-================================================
-
-Adobe PDF Services API integration + PDF report generation.
-Used by the Streamlit web app and CLI.
-
-Author: Ibraheem Qureshi (IQ) - UF IFAS Florida SART
-"""
-
 import os
 import json
 import re
 from io import BytesIO
 from datetime import datetime
-from typing import Dict, Optional, Tuple
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Fix Instructions Database
-# ─────────────────────────────────────────────────────────────────────────────
 
 FIX_DATABASE = {
     'Title': {
@@ -118,9 +103,7 @@ FIX_DATABASE = {
     },
     'Screen flicker': {
         'fix': 'Remove content that causes screen flicker',
-        'steps': [
-            'Remove animations or scripts that flash more than 3 times per second',
-        ],
+        'steps': ['Remove animations or scripts that flash more than 3 times per second'],
         'time': '~5-10 minutes',
     },
     'Scripts': {
@@ -133,9 +116,7 @@ FIX_DATABASE = {
     },
     'Timed responses': {
         'fix': 'Remove or extend time limits in forms',
-        'steps': [
-            'Edit or remove scripts that impose timed responses',
-        ],
+        'steps': ['Edit or remove scripts that impose timed responses'],
         'time': '~5-10 minutes',
     },
     'Navigation links': {
@@ -148,9 +129,7 @@ FIX_DATABASE = {
     },
     'Tagged form fields': {
         'fix': 'Tag all form fields in the document structure',
-        'steps': [
-            'In Adobe Acrobat: Tools > Accessibility > Autotag Document',
-        ],
+        'steps': ['In Adobe Acrobat: Tools > Accessibility > Autotag Document'],
         'time': '~5-10 minutes',
     },
     'Field descriptions': {
@@ -210,9 +189,7 @@ FIX_DATABASE = {
     },
     'Rows': {
         'fix': 'Ensure all table rows are children of Table, THead, TBody, or TFoot',
-        'steps': [
-            'In Adobe Acrobat: Tools > Accessibility > Reading Order > Table Editor',
-        ],
+        'steps': ['In Adobe Acrobat: Tools > Accessibility > Reading Order > Table Editor'],
         'time': '~5-10 minutes per table',
     },
     'TH and TD': {
@@ -277,12 +254,7 @@ FIX_DATABASE = {
 }
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# Adobe API
-# ─────────────────────────────────────────────────────────────────────────────
-
-def run_adobe_check(pdf_bytes: bytes, client_id: str, client_secret: str) -> Tuple[bool, Optional[Dict], Optional[str]]:
-    """Call Adobe's PDF Accessibility Checker API."""
+def run_adobe_check(pdf_bytes, client_id, client_secret):
     try:
         from adobe.pdfservices.operation.auth.service_principal_credentials import ServicePrincipalCredentials
         from adobe.pdfservices.operation.exception.exceptions import ServiceApiException, ServiceUsageException, SdkException
@@ -314,12 +286,7 @@ def run_adobe_check(pdf_bytes: bytes, client_id: str, client_secret: str) -> Tup
         return False, None, f"{type(e).__name__}: {e}"
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# Report Helpers
-# ─────────────────────────────────────────────────────────────────────────────
-
-def get_score(report_data: Dict) -> dict:
-    """Extract score metrics from report."""
+def get_score(report_data):
     summary = report_data.get('Summary', {})
     passed = summary.get('Passed', 0)
     failed = summary.get('Failed', 0)
@@ -333,8 +300,7 @@ def get_score(report_data: Dict) -> dict:
     }
 
 
-def get_failures(report_data: Dict) -> list:
-    """Extract failed checks with fix info."""
+def get_failures(report_data):
     detailed = report_data.get('Detailed Report', {})
     failures = []
     for category, checks in detailed.items():
@@ -352,8 +318,7 @@ def get_failures(report_data: Dict) -> list:
     return failures
 
 
-def estimate_total_time(failures: list) -> str:
-    """Calculate total estimated time range."""
+def estimate_total_time(failures):
     total_low, total_high = 0, 0
     for f in failures:
         nums = re.findall(r'(\d+)', f['time'])
@@ -366,12 +331,7 @@ def estimate_total_time(failures: list) -> str:
     return f"~{total_low}-{total_high} minutes" if total_low != total_high else f"~{total_low} minutes"
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# PDF Report Generator
-# ─────────────────────────────────────────────────────────────────────────────
-
-def generate_pdf_report(report_data: Dict, filename: str) -> bytes:
-    """Generate PDF report and return as bytes."""
+def generate_pdf_report(report_data, filename):
     from reportlab.lib.pagesizes import letter
     from reportlab.lib.units import inch
     from reportlab.lib.colors import HexColor
@@ -400,19 +360,16 @@ def generate_pdf_report(report_data: Dict, filename: str) -> bytes:
     s_body = ParagraphStyle('RB', parent=styles['Normal'], fontSize=10, textColor=DARK, spaceAfter=4)
     s_foot = ParagraphStyle('RF', parent=styles['Normal'], fontSize=8, textColor=MED, alignment=TA_CENTER)
 
-    summary = report_data.get('Summary', {})
     detailed = report_data.get('Detailed Report', {})
     metrics = get_score(report_data)
     story = []
 
-    # Header
     story.append(Paragraph("PDF Accessibility Checker Report", s_title))
     story.append(Paragraph("Powered by Adobe PDF Services API (same engine as Adobe Acrobat Pro)",
         ParagraphStyle('P', parent=styles['Normal'], fontSize=9, textColor=MED, spaceAfter=4)))
     story.append(Paragraph(f"File: <b>{filename}</b> &nbsp;|&nbsp; Date: <b>{datetime.now().strftime('%B %d, %Y')}</b>", s_sub))
     story.append(HRFlowable(width="100%", thickness=2, color=UF_BLUE, spaceAfter=12))
 
-    # Score
     sc = metrics['score']
     sc_color = GREEN if sc >= 80 else (HexColor('#F57F17') if sc >= 60 else RED)
     sd = [[
@@ -430,7 +387,6 @@ def generate_pdf_report(report_data: Dict, filename: str) -> bytes:
     story.append(st)
     story.append(Spacer(1, 16))
 
-    # Checks by category
     for category, checks in detailed.items():
         cat_failures = sum(1 for c in checks if c['Status'] != 'Passed')
         note = f" ({cat_failures} issue{'s' if cat_failures != 1 else ''})" if cat_failures > 0 else ""
@@ -461,7 +417,6 @@ def generate_pdf_report(report_data: Dict, filename: str) -> bytes:
                 story.append(Spacer(1, 6))
         story.append(Spacer(1, 4))
 
-    # Fix guide
     failures = get_failures(report_data)
     if failures:
         total_time = estimate_total_time(failures)
@@ -492,7 +447,6 @@ def generate_pdf_report(report_data: Dict, filename: str) -> bytes:
             block.append(HRFlowable(width="100%", thickness=0.5, color=LIGHT, spaceBefore=8, spaceAfter=4))
             story.append(KeepTogether(block))
 
-    # Footer
     story.append(Spacer(1, 24))
     story.append(HRFlowable(width="100%", thickness=1, color=UF_BLUE, spaceAfter=8))
     story.append(Paragraph(
